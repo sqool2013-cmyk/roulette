@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="ie=edge">
+
+  <title>A.I.DOL - Classroom Roulette</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="apple-touch-icon" sizes="57x57" href="assets/apple-icon-57x57.png">
+  <link rel="apple-touch-icon" sizes="60x60" href="assets/apple-icon-60x60.png">
+  <link rel="apple-touch-icon" sizes="72x72" href="assets/apple-icon-72x72.png">
+  <link rel="apple-touch-icon" sizes="76x76" href="assets/apple-icon-76x76.png">
+  <link rel="apple-touch-icon" sizes="114x114" href="assets/apple-icon-114x114.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="assets/apple-icon-120x120.png">
+  <link rel="apple-touch-icon" sizes="144x144" href="assets/apple-icon-144x144.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="assets/apple-icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-icon-180x180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/android-icon-192x192.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="assets/favicon-96x96.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16x16.png">
+  <link rel="manifest" href="assets/manifest.json">
+
+  <meta name="msapplication-TileColor" content="#ffffff">
+  <meta name="msapplication-TileImage" content="assets/ms-icon-144x144.png">
+  <meta name="theme-color" content="#ffffff">
+
+  <meta name="description" content="A.I.DOL Classroom Roulette">
+  <link rel='stylesheet' href='assets/style.scss' />
+
+  <style>
+    /* Security Overlay to block interactions if needed, though scripts handle most */
+    /* Custom Styling for A.I.DOL theme */
+    body {
+        font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    }
+
+    #firebase-config-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0,0,0,0.8);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        z-index: 9999;
+        display: none; /* Hidden by default, shown via JS if config missing */
+    }
+
+    .modal-content {
+        background: white;
+        padding: 2rem;
+        border-radius: 10px;
+        width: 500px;
+        max-width: 90%;
+    }
+
+    .modal-content h2 {
+        margin-top: 0;
+    }
+
+    .form-group {
+        margin-bottom: 1rem;
+    }
+    .form-group label {
+        display: block;
+        margin-bottom: 0.5rem;
+    }
+    .form-group input {
+        width: 100%;
+        padding: 0.5rem;
+        box-sizing: border-box;
+    }
+  </style>
+</head>
+<body class="light">
+
+<div id="firebase-config-modal">
+    <div class="modal-content">
+        <h2>Firebase 설정</h2>
+        <p>A.I.DOL 시스템 연동을 위해 Firebase 설정이 필요합니다.</p>
+        <div class="form-group">
+            <label>API Key</label>
+            <input type="text" id="fb_apiKey" placeholder="AIzaSy...">
+        </div>
+        <div class="form-group">
+            <label>Auth Domain</label>
+            <input type="text" id="fb_authDomain" placeholder="project-id.firebaseapp.com">
+        </div>
+        <div class="form-group">
+            <label>Database URL</label>
+            <input type="text" id="fb_databaseURL" placeholder="https://project-id.firebaseio.com">
+        </div>
+        <div class="form-group">
+            <label>Project ID</label>
+            <input type="text" id="fb_projectId" placeholder="project-id">
+        </div>
+        <div class="form-group">
+            <label>Storage Bucket</label>
+            <input type="text" id="fb_storageBucket" placeholder="project-id.appspot.com">
+        </div>
+        <div class="form-group">
+            <label>Messaging Sender ID</label>
+            <input type="text" id="fb_messagingSenderId" placeholder="123456789">
+        </div>
+        <div class="form-group">
+            <label>App ID</label>
+            <input type="text" id="fb_appId" placeholder="1:123456789:web:abcdef">
+        </div>
+        <button id="btnSaveConfig" class="btn">저장 및 시작</button>
+    </div>
+</div>
+
+<script type="module" src="./src/classroom.ts"></script>
+<script type="text/javascript">
+  // Security Scripts
+  document.addEventListener('contextmenu', event => event.preventDefault());
+  document.addEventListener('keydown', function(e) {
+    if (e.keyCode == 123) { // F12
+      return false;
+    }
+    if (e.ctrlKey && e.shiftKey && e.keyCode == 'I'.charCodeAt(0)) {
+      return false;
+    }
+    if (e.ctrlKey && e.shiftKey && e.keyCode == 'J'.charCodeAt(0)) {
+      return false;
+    }
+    if (e.ctrlKey && e.keyCode == 'U'.charCodeAt(0)) {
+      return false;
+    }
+  });
+
+  // Basic console protection (override console methods)
+  // Note: Experienced users can bypass this, but it meets "Classroom Mode" generic requirements.
+  (function() {
+      var noop = function() {};
+      ['log', 'debug', 'info', 'warn', 'error', 'table'].forEach(function(method) {
+          console[method] = noop;
+      });
+  })();
+
+  function getNames() {
+    const value = document.querySelector('#in_names').value.trim();
+    return value.split(/[,\r\n]/g).map(v => v.trim()).filter(v => !!v);
+  }
+
+  function parseName(nameStr) {
+    const weightRegex = /(\/\d+)/;
+    const countRegex = /(\*\d+)/;
+    const hasWeight = weightRegex.test(nameStr);
+    const hasCount = countRegex.test(nameStr);
+    const name = /^\s*([^\/*]+)?/.exec(nameStr)[1];
+    const weight = hasWeight ? parseInt(weightRegex.exec(nameStr)[1].replace('/', '')) : 1;
+    const count = hasCount ? parseInt(countRegex.exec(nameStr)[1].replace('*', '')) : 1;
+    return {
+      name,
+      weight,
+      count,
+    };
+  }
+
+  function getReady() {
+    const names = getNames();
+    window.roulette.setMarbles(names);
+    ready = names.length > 0;
+    localStorage.setItem('mbr_names', names.join(','));
+    // Always rank 1 in classroom mode usually
+    setWinnerRank(1);
+  }
+
+  function setWinnerRank(rank) {
+    window.options.winningRank = rank - 1;
+    window.roulette.setWinningRank(window.options.winningRank);
+  }
+
+
+  let ready = false;
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initialize();
+  });
+
+  function initialize() {
+    if (!window.roulette || !window.roulette.isReady) {
+      setTimeout(initialize, 100);
+      return;
+    }
+
+    // Force Korean and Light Theme for Classroom
+    document.documentElement.lang = 'ko';
+    window.options.darkMode = false;
+    window.roulette.setTheme('light');
+    document.documentElement.classList.add('light');
+
+    const savedNames = localStorage.getItem('mbr_names');
+    if (savedNames) {
+      document.querySelector('#in_names').value = savedNames;
+    }
+
+    document.querySelector('#in_names').addEventListener('input', () => {
+      getReady();
+    });
+
+    document.querySelector('#btnShuffle').addEventListener('click', () => {
+      getReady();
+    });
+
+    document.querySelector('#btnStart').addEventListener('click', () => {
+      if (!ready) return;
+      window.roulette.start();
+      document.querySelector('#settings').classList.add('hide');
+    });
+
+    // Disable Auto Recording in Classroom Mode to simplify
+    window.options.autoRecording = false;
+    window.roulette.setAutoRecording(false);
+
+    // Disable Skills in Classroom Mode ? (Requirements didn't say, but keeping it simple might be better)
+    // Requirements: "Features: Allow input... Limit usage..."
+    // Let's keep skills enabled but hidden or simple.
+
+    // Initial Ready
+    document.querySelector('#btnShuffle').click();
+
+    // Map Selection
+    const maps = window.roulette.getMaps();
+    const mapSelector = document.querySelector('#sltMap');
+    maps.forEach((map) => {
+      const option = document.createElement('option');
+      option.value = map.index;
+      option.innerHTML = map.title;
+      // mapSelector.append(option);
+    });
+    // Default map 0
+    window.roulette.setMap(0);
+
+    // Translation
+    if (window.translateElement) {
+        document.querySelectorAll('[data-trans]').forEach(window.translateElement);
+    }
+  }
+</script>
+
+<div id="settings" class="settings">
+  <div class="right">
+    <!-- Simplified settings for Classroom -->
+    <div class="row">
+        <label>
+            <i class="icon trophy"></i>
+            <span>최대 플레이 횟수 (학생당)</span>
+        </label>
+        <input type="number" id="in_maxPlays" value="3" min="1" style="width: 50px;" />
+    </div>
+  </div>
+  <div class="left">
+    <h3>학생 명단 입력</h3>
+    <textarea id="in_names" placeholder="이름을 쉼표나 줄바꿈으로 구분하여 입력하세요">학생1, 학생2, 학생3</textarea>
+    <div class="actions">
+      <button id="btnShuffle">
+        <i class="icon shuffle"></i>
+        <span>섞기</span>
+      </button>
+      <button id="btnStart">
+        <i class="icon play"></i>
+        <span>시작</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="copyright">&copy; A.I.DOL System. Classroom Mode.</div>
+<!-- Hidden select to keep logic working if referenced -->
+<select id="sltMap" style="display:none"></select>
+
+</body>
+</html>
